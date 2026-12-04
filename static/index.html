@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAG 智能客服</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --border: #e3e8f0;
+    --primary: #2f6bff;
+    --primary-dark: #1e4fd8;
+    --text: #1c2434;
+    --muted: #6b7688;
+    --user: #2f6bff;
+    --assistant: #f1f4fa;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --radius: 14px;
+    --shadow: 0 6px 24px rgba(23, 43, 99, .07);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 22px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .logo {
+    width: 38px; height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #2f6bff, #7aa8ff);
+    display: grid; place-items: center;
+    color: #fff; font-weight: 700; font-size: 17px;
+  }
+
+  .brand h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .badge {
+    font-size: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #eef3ff;
+    color: var(--primary-dark);
+    border: 1px solid #d8e3ff;
+    white-space: nowrap;
+  }
+
+  .badge.gray { background: #f2f4f8; color: var(--muted); border-color: var(--border); }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 16px;
+    padding: 16px;
+    overflow: hidden;
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .panel-body { padding: 14px 16px; overflow-y: auto; }
+
+  label { font-size: 12.5px; color: var(--muted); display: block; margin: 0 0 6px; }
+
+  input[type="text"], textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    font-family: inherit;
+    color: var(--text);
+    background: #fbfcfe;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    resize: vertical;
+  }
+
+  input[type="text"]:focus, textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(47, 107, 255, .12);
+    background: #fff;
+  }
+
+  textarea { min-height: 120px; line-height: 1.6; }
+
+  button {
+    font-family: inherit;
+    font-size: 13.5px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    padding: 9px 16px;
+    cursor: pointer;
+    transition: background .15s, opacity .15s, transform .05s;
+    white-space: nowrap;
+  }
+
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+
+  .btn-ghost { background: #fff; color: var(--muted); border-color: var(--border); }
+  .btn-ghost:hover:not(:disabled) { background: #f6f8fc; color: var(--text); }
+
+  .btn-danger { background: #fff; color: var(--err); border-color: #f6d4d4; }
+  .btn-danger:hover:not(:disabled) { background: #fdf3f3; }
+
+  .upload-zone {
+    border: 1.5px dashed #c9d5ea;
+    border-radius: 12px;
+    padding: 20px 14px;
+    text-align: center;
+    cursor: pointer;
+    background: #fbfcff;
+    transition: border-color .15s, background .15s;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--primary);
+    background: #f2f6ff;
+  }
+
+  .upload-zone .big { font-size: 22px; margin-bottom: 6px; }
+  .upload-zone .hint { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.6; }
+
+  .divider {
+    display: flex; align-items: center; gap: 10px;
+    color: var(--muted); font-size: 12px; margin: 18px 0 14px;
+  }
+  .divider::before, .divider::after {
+    content: ""; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .doc-list { list-style: none; margin: 0; padding: 0; }
+
+  .doc-list li {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    background: #fcfdff;
+  }
+
+  .doc-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-list .cnt { color: var(--muted); font-size: 11.5px; flex-shrink: 0; }
+
+  .empty { color: var(--muted); font-size: 12.5px; text-align: center; padding: 14px 0; }
+
+  /* ===== 聊天区 ===== */
+  .chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: linear-gradient(#fdfefe, #f9fbff);
+  }
+
+  .msg { display: flex; gap: 10px; max-width: 86%; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 600; flex-shrink: 0;
+    background: #e8efff; color: var(--primary-dark);
+  }
+
+  .msg.user .avatar { background: var(--primary); color: #fff; }
+
+  .bubble {
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.75;
+    background: var(--assistant);
+    border-top-left-radius: 4px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .msg.user .bubble {
+    background: var(--user);
+    color: #fff;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 4px;
+  }
+
+  .cites { margin-top: 10px; }
+
+  .cites summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--primary-dark);
+    outline: none;
+    user-select: none;
+  }
+
+  .cite-item {
+    font-size: 12px;
+    color: var(--muted);
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 7px;
+    line-height: 1.6;
+    max-height: 120px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+
+  .cite-item b { color: var(--text); font-weight: 600; }
+
+  .chat-foot {
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: var(--card);
+  }
+
+  .chat-foot textarea {
+    min-height: 44px;
+    max-height: 140px;
+    padding: 11px 13px;
+  }
+
+  .typing { display: inline-flex; gap: 4px; align-items: center; }
+  .typing i {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #9aa7bd; display: inline-block;
+    animation: blink 1.2s infinite;
+  }
+  .typing i:nth-child(2) { animation-delay: .2s; }
+  .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+
+  #toast {
+    position: fixed;
+    right: 20px; bottom: 20px;
+    display: flex; flex-direction: column; gap: 8px;
+    z-index: 99;
+  }
+
+  .toast-item {
+    background: #fff;
+    border-left: 4px solid var(--primary);
+    border-radius: 9px;
+    box-shadow: 0 8px 26px rgba(20, 40, 90, .16);
+    padding: 11px 15px;
+    font-size: 13px;
+    max-width: 340px;
+    animation: slide .22s ease;
+  }
+
+  .toast-item.ok { border-left-color: var(--ok); }
+  .toast-item.err { border-left-color: var(--err); }
+
+  @keyframes slide { from { opacity: 0; transform: translateX(14px); } }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; overflow-y: auto; }
+    .panel { min-height: 320px; }
+    .chat-body { min-height: 300px; }
+    .msg { max-width: 95%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">AI</div>
+    <div>
+      <h1>RAG 智能客服</h1>
+      <p>知识库检索增强问答 · 由 GLM 驱动</p>
+    </div>
+  </div>
+  <div class="badges">
+    <span class="badge" id="stat-chunks">知识块：--</span>
+    <span class="badge gray" id="stat-docs">文档：--</span>
+    <span class="badge gray" id="stat-model">模型：--</span>
+  </div>
+</header>
+
+<main>
+  <!-- ===== 左：知识库 ===== -->
+  <section class="panel">
+    <div class="panel-head">
+      <span>📚 知识库</span>
+      <button class="btn-danger" id="btn-clear" style="padding:5px 10px;font-size:12px;">清空</button>
+    </div>
+    <div class="panel-body">
+      <label>① 上传文档（支持 .doc / .docx / .txt / .md / .csv）</label>
+      <div class="upload-zone" id="dropzone">
+        <div class="big">📄</div>
+        <div>点击选择文件，或把文件拖到这里</div>
+        <div class="hint">.doc 会自动用本机 Word 转换后读取</div>
+      </div>
+      <input type="file" id="file-input" accept=".doc,.docx,.txt,.md,.markdown,.csv" hidden />
+
+      <div class="divider">或者直接粘贴文本</div>
+
+      <label>② 文档标题（可留空）</label>
+      <input type="text" id="doc-title" placeholder="例如：产品售后政策" />
+
+      <label style="margin-top:12px;">③ 文本内容</label>
+      <textarea id="doc-content" placeholder="把需要客服掌握的说明、FAQ、政策条款粘贴到这里……"></textarea>
+
+      <button class="btn-primary" id="btn-add-text" style="width:100%;margin-top:12px;">保存到知识库</button>
+
+      <div class="divider">已入库文档</div>
+      <ul class="doc-list" id="doc-list">
+        <li class="empty" style="border:none;background:none;justify-content:center;">暂无文档</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== 右：对话 ===== -->
+  <section class="panel">
+    <div class="panel-head">
+      <span>💬 客户咨询</span>
+      <span class="badge gray" id="stat-rerank">重排：--</span>
+    </div>
+    <div class="chat-body" id="chat-body">
+      <div class="msg">
+        <div class="avatar">AI</div>
+        <div class="bubble">你好！我是智能客服助手 🤖
+请先在左侧导入知识库（上传文档或粘贴文本），然后在这里提问，我会依据知识库内容回答你。</div>
+      </div>
+    </div>
+    <div class="chat-foot">
+      <textarea id="question" placeholder="请输入你的问题，例如：退换货需要满足什么条件？（Enter 发送，Shift+Enter 换行）"></textarea>
+      <button class="btn-primary" id="btn-ask">发送</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const chatBody = $("chat-body");
+const questionBox = $("question");
+
+/* ---------- 工具 ---------- */
+function toast(msg, type = "") {
+  const el = document.createElement("div");
+  el.className = "toast-item " + type;
+  el.textContent = msg;
+  $("toast").appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; }, 3200);
+  setTimeout(() => el.remove(), 3600);
+}
+
+async function api(url, options = {}) {
+  const res = await fetch(url, options);
+  let data = null;
+  try { data = await res.json(); } catch (_) { /* 非 JSON */ }
+  if (!res.ok) {
+    const detail = (data && data.detail) || `请求失败（HTTP ${res.status}）`;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return data;
+}
+
+/* ---------- 状态刷新 ---------- */
+async function refreshStats() {
+  try {
+    const data = await api("/api/kb");
+    $("stat-chunks").textContent = `知识块：${data.chunks}`;
+    $("stat-docs").textContent = `文档：${data.documents}`;
+    $("stat-model").textContent = `模型：${data.llm_model}`;
+    $("stat-rerank").textContent = `重排：${data.rerank_enabled ? "已开启" : "已关闭"}`;
+    renderDocs(data.sources);
+  } catch (err) {
+    toast(err.message, "err");
+  }
+}
+
+function renderDocs(sources) {
+  const ul = $("doc-list");
+  if (!sources || sources.length === 0) {
+    ul.innerHTML = '<li class="empty" style="border:none;background:none;justify-content:center;">暂无文档</li>';
+    return;
+  }
+  ul.innerHTML = sources.map(d => `
+    <li>
+      <span class="name" title="${escapeHtml(d.source)}">${escapeHtml(d.source)}</span>
+      <span class="cnt">${d.chunks} 块</span>
+    </li>`).join("");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- 文本入库 ---------- */
+$("btn-add-text").addEventListener("click", async () => {
+  const content = $("doc-content").value.trim();
+  const title = $("doc-title").value.trim();
+  if (!content) { toast("请先输入要入库的文本内容", "err"); return; }
+
+  const btn = $("btn-add-text");
+  btn.disabled = true;
+  btn.textContent = "正在向量化…";
+  try {
+    const r = await api("/api/kb/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, content }),
+    });
+    toast(`已入库「${r.source}」，共 ${r.chunks} 个知识块`, "ok");
+    $("doc-content").value = "";
+    $("doc-title").value = "";
+    refreshStats();
+  } catch (err) {
+    toast(err.message, "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "保存到知识库";
+  }
+});
+
+/* ---------- 文件上传 ---------- */
+const dropzone = $("dropzone");
+const fileInput = $("file-input");
+
+dropzone.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => {
+  if (fileInput.files.length) uploadFile(fileInput.files[0]);
+});
+
+["dragenter", "dragover"].forEach(ev =>
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+["dragleave", "drop"].forEach(ev =>
+  dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
+dropzone.addEventListener("drop", e => {
+  const f = e.dataTransfer.files[0];
+  if (f) uploadFile(f);
+});
+
+async function uploadFile(file) {
+  const zone = dropzone;
+  const original = zone.innerHTML;
+  zone.innerHTML = `<div class="big">⏳</div><div>正在解析并向量化「${escapeHtml(file.name)}」…</div>`;
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const r = await api("/api/kb/upload", { method: "POST", body: form });
+    toast(`已入库「${r.source}」，共 ${r.chunks} 个知识块`, "ok");
+    refreshStats();
+  } catch (err) {
+    toast(err.message, "err");
+  } finally {
+    zone.innerHTML = original;
+    bindDropzoneAgain();
+    fileInput.value = "";
+  }
+}
+
+function bindDropzoneAgain() {
+  const z = $("dropzone");
+  z.addEventListener("click", () => $("file-input").click());
+}
+
+/* ---------- 清空 ---------- */
+$("btn-clear").addEventListener("click", async () => {
+  if (!confirm("确定要清空整个知识库吗？此操作不可撤销。")) return;
+  try {
+    await api("/api/kb", { method: "DELETE" });
+    toast("知识库已清空", "ok");
+    refreshStats();
+  } catch (err) {
+    toast(err.message, "err");
+  }
+});
+
+/* ---------- 提问 ---------- */
+function addMsg(role, html) {
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + role;
+  wrap.innerHTML = `<div class="avatar">${role === "user" ? "我" : "AI"}</div><div class="bubble">${html}</div>`;
+  chatBody.appendChild(wrap);
+  chatBody.scrollTop = chatBody.scrollHeight;
+  return wrap;
+}
+
+async function ask() {
+  const q = questionBox.value.trim();
+  if (!q) { toast("请输入你的问题", "err"); return; }
+
+  addMsg("user", escapeHtml(q));
+  questionBox.value = "";
+
+  const btn = $("btn-ask");
+  btn.disabled = true;
+  const pending = addMsg("assistant", '<span class="typing"><i></i><i></i><i></i></span> 正在检索知识库并思考…');
+
+  try {
+    const data = await api("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: q }),
+    });
+
+    const ctx = data.contexts || [];
+    let citesHtml = "";
+    if (ctx.length) {
+      citesHtml = `
+        <details class="cites">
+          <summary>📎 查看参考片段（${ctx.length} 条）</summary>
+          ${ctx.map((c, i) => `
+            <div class="cite-item">
+              <b>[${i + 1}] ${escapeHtml(c.source)}</b> · 相关度 ${c.score}${c.rerank !== undefined ? ` · 重排 ${c.rerank}` : ""}
+              <div>${escapeHtml(c.text)}</div>
+            </div>`).join("")}
+        </details>`;
+    }
+    pending.querySelector(".bubble").innerHTML =
+      escapeHtml(data.answer).replace(/\n/g, "<br>") + citesHtml;
+  } catch (err) {
+    pending.querySelector(".bubble").innerHTML =
+      `<span style="color:#dc2626;">抱歉，出错了：${escapeHtml(err.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+    chatBody.scrollTop = chatBody.scrollHeight;
+    questionBox.focus();
+  }
+}
+
+$("btn-ask").addEventListener("click", ask);
+questionBox.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); }
+});
+questionBox.addEventListener("input", () => {
+  questionBox.style.height = "auto";
+  questionBox.style.height = Math.min(questionBox.scrollHeight, 140) + "px";
+});
+
+/* ---------- 启动 ---------- */
+refreshStats();
+</script>
+</body>
+</html>

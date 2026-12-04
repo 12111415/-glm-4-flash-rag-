@@ -1,0 +1,20 @@
+# ===== 密钥（绝不提交）=====
+.env
+*.env
+!.env.example
+
+# ===== 向量库与运行数据 =====
+data/
+
+# ===== Python =====
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# ===== 编辑器/系统 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
